@@ -1,5 +1,5 @@
 node_modules/
-ios/
-build/
-dist/
+/ios/
+/build/
+/dist/
 .expo/

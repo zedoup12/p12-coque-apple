@@ -21,6 +21,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: xcodebuild -version && xcodebuild -showsdks | grep -i tv
       - run: npx expo prebuild --platform ios --clean
+      - name: Vérifier que la vue web est bien prise
+        run: grep -q P12Web ios/Podfile.lock
       - name: Compiler sans signature
         run: |
           set -eo pipefail
@@ -30,6 +32,7 @@ jobs:
             || { grep -nE "error:|fatal|FAILED" xcode.log | head -60; tail -40 xcode.log; exit 1; }
           APP=build/Build/Products/Release-appletvos/P12Stream.app
           test -f "$APP/main.jsbundle"
+          grep -qa P12Moteur "$APP/P12Stream"
           mkdir -p dist/Payload && cp -R "$APP" dist/Payload/
           (cd dist && zip -qry P12Stream-tvos.ipa Payload)
           plutil -p "$APP/Info.plist"; ls -la dist
@@ -43,4 +46,4 @@ jobs:
             xcode.log
       - name: Publier le fichier
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "coque-${{ github.run_number }}" dist/P12Stream-tvos.ipa --title "Coque Apple TV ${{ github.run_number }}" --prerelease --notes "Fichier non signé, tvOS 16.4 et plus. Version d’essai : à passer en version normale une fois validée sur la télé."
+        run: gh release create "coque-${{ github.run_number }}" dist/P12Stream-tvos.ipa --title "Coque Apple TV ${{ github.run_number }}" --notes "Fichier non signé, tvOS 16.4 et plus."
