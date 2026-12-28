@@ -1,5 +1,6 @@
 #import "P12Moteur.h"
 #import <dlfcn.h>
+#import <mach/mach.h>
 #import <objc/message.h>
 
 // Méthodes utilisées, redéclarées ici : les en-têtes de WebKit sont absents du SDK tvOS.
@@ -53,6 +54,8 @@
 @property (nonatomic, strong) NSURL *adresse;
 @property (nonatomic, strong, nullable) NSTimer *releve;
 @property (nonatomic, strong) P12Relais *relais;
+@property (nonatomic, strong, nullable) NSTimer *mesure;
+@property (nonatomic, strong) NSMutableArray<NSString *> *memoires; // 12 derniers relevés, un par seconde
 - (void)dire:(NSString *)type donnees:(nullable NSString *)donnees;
 @end
 
@@ -103,6 +106,9 @@
     if ([v respondsToSelector:@selector(setInspectable:)]) [v setInspectable:YES];
     self.vue = (UIView *)v;
     self.nom = @"WKWebView";
+    self.memoires = [NSMutableArray array];
+    __weak typeof(self) moi = self;
+    self.mesure = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { [moi mesurer]; }];
     [self reglerDefilement:[v scrollView]];
   } @catch (NSException *e) { self.vue = nil; [self plusTard:e.reason]; }
 }
@@ -134,6 +140,25 @@
 
 - (void)plusTard:(NSString *)erreur { dispatch_async(dispatch_get_main_queue(), ^{ [self dire:@"erreur" donnees:erreur]; }); }
 - (void)dire:(NSString *)type donnees:(NSString *)donnees { if (self.surEvenement) self.surEvenement(type, donnees ?: @""); }
+
+// Mémoire de l'Apple TV, en Mo : « libre/récupérable/appli ». Sert à savoir si un arrêt de la page vient de là.
+static NSString *P12Memoire(void) {
+  vm_statistics64_data_t v;
+  mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+  mach_port_t hote = mach_host_self();
+  kern_return_t k = host_statistics64(hote, HOST_VM_INFO64, (host_info64_t)&v, &n);
+  mach_port_deallocate(mach_task_self(), hote);
+  if (k != KERN_SUCCESS) return @"?";
+  task_vm_info_data_t t;
+  mach_msg_type_number_t m = TASK_VM_INFO_COUNT;
+  BOOL lu = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&t, &m) == KERN_SUCCESS;
+  unsigned long long page = vm_kernel_page_size, mo = 1048576;
+  return [NSString stringWithFormat:@"%llu/%llu/%llu", v.free_count * page / mo, (unsigned long long)v.inactive_count * page / mo, lu ? (unsigned long long)t.phys_footprint / mo : 0ULL];
+}
+- (void)mesurer {
+  [self.memoires addObject:P12Memoire()];
+  if (self.memoires.count > 12) [self.memoires removeObjectAtIndex:0];
+}
 
 - (void)relever {
   NSString *j = [(id<P12Ancien>)self.vue stringByEvaluatingJavaScriptFromString:@"window.__p12file&&__p12file.length?JSON.stringify(__p12file.splice(0)):''"];
@@ -191,6 +216,8 @@ static NSString *P12Texte(id r) {
 - (void)arreter {
   [self.releve invalidate];
   self.releve = nil;
+  [self.mesure invalidate];
+  self.mesure = nil;
   self.surEvenement = nil;
   if ([self.nom isEqualToString:@"WKWebView"]) {
     [(id<P12Web>)self.vue setNavigationDelegate:nil];
@@ -205,6 +232,13 @@ static NSString *P12Texte(id r) {
 - (void)webView:(id)w didFailProvisionalNavigation:(id)n withError:(NSError *)e { if (e.code != NSURLErrorCancelled) [self dire:@"echec" donnees:e.localizedDescription]; }
 - (void)webView:(id)w didFailNavigation:(id)n withError:(NSError *)e { if (e.code != NSURLErrorCancelled) [self dire:@"echec" donnees:e.localizedDescription]; }
 - (void)webViewWebContentProcessDidTerminate:(id)w { [self dire:@"echec" donnees:@"La page s’est arrêtée"]; }
+// Variante privée : WebKit la préfère à la précédente et donne le motif. Un arrêt par tvOS faute de mémoire peut aussi être annoncé comme un plantage : d'où les relevés de mémoire.
+- (void)_webView:(id)w webContentProcessDidTerminateWithReason:(NSInteger)motif {
+  NSArray *noms = @[@"limite de mémoire", @"limite de calcul", @"demande de l’appli", @"plantage ou arrêt par tvOS", @"trop de plantages"];
+  NSString *nom = motif >= 0 && motif < (NSInteger)noms.count ? noms[motif] : [NSString stringWithFormat:@"motif %ld", (long)motif];
+  [self mesurer];
+  [self dire:@"echec" donnees:[NSString stringWithFormat:@"La page s’est arrêtée (%@ ; Mo libre/récupérable/appli : %@)", nom, [self.memoires componentsJoinedByString:@" "]]];
+}
 - (void)webView:(id)w runJavaScriptAlertPanelWithMessage:(NSString *)m initiatedByFrame:(id)f completionHandler:(void (^)(void))ok { [self question:m seul:YES reponse:^(BOOL oui) { ok(); }]; }
 - (void)webView:(id)w runJavaScriptConfirmPanelWithMessage:(NSString *)m initiatedByFrame:(id)f completionHandler:(void (^)(BOOL))ok { [self question:m seul:NO reponse:ok]; }
 - (void)question:(NSString *)texte seul:(BOOL)seul reponse:(void (^)(BOOL))reponse {
