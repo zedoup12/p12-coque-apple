@@ -46,4 +46,4 @@ jobs:
             xcode.log
       - name: Publier le fichier
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "coque-${{ github.run_number }}" dist/P12Stream-tvos.ipa --title "Coque Apple TV ${{ github.run_number }}" --notes "Fichier non signé, tvOS 16.4 et plus."
+        run: gh release create "coque-${{ github.run_number }}" dist/P12Stream-tvos.ipa --title "Coque Apple TV ${{ github.run_number }}" --prerelease --notes "Fichier non signé, tvOS 16.4 et plus. Version d’essai : à passer en version normale une fois validée sur la télé."
