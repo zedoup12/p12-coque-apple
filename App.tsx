@@ -33,7 +33,7 @@ export default function App() {
     return () => { vivant = false; };
   }, []);
   return (
-    <View style={{ flex: 1, backgroundColor: '#050507', alignItems: 'center', justifyContent: 'center', padding: 160 }}>
+    <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', padding: 160 }}>
       <Text style={{ color: '#fff', fontSize: 80, fontWeight: '800', marginBottom: 60 }}>P12Stream</Text>
       <ActivityIndicator size="large" color="#fff" />
       <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 30, lineHeight: 44, textAlign: 'center', marginTop: 60 }}>{message}</Text>
