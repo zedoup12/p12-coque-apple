@@ -33,6 +33,13 @@ jobs:
           APP=build/Build/Products/Release-appletvos/P12Stream.app
           test -f "$APP/main.jsbundle"
           grep -qa P12Moteur "$APP/P12Stream"
+          # L'icône et les deux couches choisies sont bien dans l'appli
+          for f in tv-icon-front.png tv-icon-back.png tv-small-front.png tv-small2x-front.png tv-wide2x.png tv-shelf2x.png; do grep -qa "$f" "$APP/Assets.car" || { echo "Image absente : $f"; exit 1; }; done
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
+          # Écran d'attente daté du passé : sinon il passe pour plus récent que les écrans déjà reçus du PC, et les remplace
+          M=$(find "$APP" -name app.manifest); test -f "$M"
+          node -e 'const fs=require("fs"),f=process.argv[1],m=JSON.parse(fs.readFileSync(f));if(!m.commitTime||!m.id)throw Error("app.manifest inattendu");m.commitTime=1735689600000;fs.writeFileSync(f,JSON.stringify(m))' "$M"
+          grep -q 1735689600000 "$M"
           mkdir -p dist/Payload && cp -R "$APP" dist/Payload/
           (cd dist && zip -qry P12Stream-tvos.ipa Payload)
           plutil -p "$APP/Info.plist"; ls -la dist
