@@ -4,6 +4,7 @@ import '@react-native-async-storage/async-storage';
 import 'expo-image';
 import 'expo-linear-gradient';
 import 'expo-video';
+import './modules/p12-web';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
