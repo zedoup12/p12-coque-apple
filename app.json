@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "P12Stream",
+    "slug": "p12-apple-tv",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "platforms": ["ios"],
+    "runtimeVersion": "tv-1",
+    "updates": {
+      "url": "http://192.168.1.14:8470/maj",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 5000
+    },
+    "ios": {
+      "bundleIdentifier": "fr.p12stream.tv",
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true, "NSAllowsLocalNetworking": true },
+        "NSLocalNetworkUsageDescription": "P12Stream lit tes vidéos depuis ton PC, sur le réseau de la maison."
+      }
+    },
+    "plugins": [
+      ["@react-native-tvos/config-tv", {
+        "isTV": true,
+        "tvosDeploymentTarget": "16.4",
+        "appleTVImages": {
+          "icon": "./assets/tv-icon.png",
+          "iconSmall": "./assets/tv-small.png",
+          "iconSmall2x": "./assets/tv-small2x.png",
+          "topShelf": "./assets/tv-shelf.png",
+          "topShelf2x": "./assets/tv-shelf2x.png",
+          "topShelfWide": "./assets/tv-wide.png",
+          "topShelfWide2x": "./assets/tv-wide2x.png"
+        }
+      }],
+      "expo-video",
+      "expo-image"
+    ]
+  }
+}
